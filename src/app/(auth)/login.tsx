@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router } from 'expo-router';
 import { EnvelopeSimple, Stethoscope, User } from 'phosphor-react-native';
 import React, { useRef, useState } from 'react';
-import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ImageBackground, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueueTicket } from '../../components/QueueTicket';
 import { AppText } from '../../components/ui/AppText';
@@ -26,6 +26,9 @@ export default function LoginScreen() {
   const { login } = useAuth();
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // Lift the form above the keyboard: the photo is 340 tall, so scroll past most of it.
+  const showForm = () => setTimeout(() => scrollRef.current?.scrollTo({ y: 260, animated: true }), 150);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -50,8 +53,8 @@ export default function LoginScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" bounces={false}>
+    <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" bounces={false}>
         <ImageBackground source={photo} style={styles.hero} imageStyle={styles.heroImage} accessibilityLabel="A smiling doctor in a white coat outside a clinic">
           <LinearGradient colors={['rgba(19,78,74,0)', 'rgba(19,78,74,0.55)', colors.primary900]} locations={[0.25, 0.6, 1]} style={StyleSheet.absoluteFill} />
           <View style={[styles.heroContent, { paddingTop: insets.top + 16 }]}>
@@ -78,6 +81,7 @@ export default function LoginScreen() {
             textContentType="emailAddress"
             returnKeyType="next"
             onSubmitEditing={() => passwordRef.current?.focus()}
+            onFocus={showForm}
             icon={(color) => <EnvelopeSimple size={18} color={color} />}
           />
           <PasswordInput
@@ -90,6 +94,7 @@ export default function LoginScreen() {
             textContentType="password"
             returnKeyType="go"
             onSubmitEditing={handleLogin}
+            onFocus={showForm}
           />
 
           <Pressable
