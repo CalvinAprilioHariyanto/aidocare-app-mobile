@@ -1,16 +1,10 @@
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import React from 'react';
+import { useAuth } from '../../context/AuthContext';
 
 export default function AuthLayout() {
-  return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: 'fade',
-      }}
-    >
-      <Stack.Screen name="login" />
-      <Stack.Screen name="register" />
-    </Stack>
-  );
+  const { isAuthenticated, isRestoring, user } = useAuth();
+  if (!isRestoring && isAuthenticated) return <Redirect href={user?.role === 'doctor' ? '/today' : '/home'} />;
+
+  return <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />;
 }

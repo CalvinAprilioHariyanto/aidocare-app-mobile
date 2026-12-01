@@ -1,356 +1,129 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { Check, CircleIcon as Circle, EnvelopeSimple, Phone } from 'phosphor-react-native';
 import React, { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AccountSwitcher } from '../../components/auth/AccountSwitcher';
+import { StyleSheet, View } from 'react-native';
+import { AppText } from '../../components/ui/AppText';
 import { Button } from '../../components/ui/Button';
 import { Checkbox } from '../../components/ui/Checkbox';
+import { Notice } from '../../components/ui/Feedback';
 import { Input } from '../../components/ui/Input';
-import { Logo } from '../../components/ui/Logo';
 import { PasswordInput } from '../../components/ui/PasswordInput';
-import { Colors } from '../../constants/colors';
+import { Screen } from '../../components/ui/Screen';
 import { useAuth } from '../../context/AuthContext';
+import { colors } from '../../theme/tokens';
+
+// Mirrors the backend rules in aido-care-backend/src/authService.js
+const passwordRules = [
+  { label: 'At least 8 characters', test: (v: string) => v.length >= 8 },
+  { label: 'An uppercase letter', test: (v: string) => /[A-Z]/.test(v) },
+  { label: 'A lowercase letter', test: (v: string) => /[a-z]/.test(v) },
+  { label: 'A number', test: (v: string) => /[0-9]/.test(v) },
+];
 
 export default function RegisterScreen() {
   const { register } = useAuth();
-
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    password: '',
-    confirmPassword: '',
-  });
-
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', password: '', confirmPassword: '' });
+  const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  function updateField(field: string, value: string) {
-    if (error) setError('');
-    const nextVal = field === 'phone' ? value.replace(/\D/g, '').slice(0, 15) : value;
-    setFormData((prev) => ({ ...prev, [field]: nextVal }));
-  }
+  const set = (key: keyof typeof form) => (value: string) =>
+    setForm((f) => ({ ...f, [key]: key === 'phone' ? value.replace(/\D/g, '').slice(0, 15) : value }));
 
-  function validate(): boolean {
-    if (!formData.firstName.trim()) {
-      setError('First name is required.');
-      return false;
-    }
-    if (!formData.lastName.trim()) {
-      setError('Last name is required.');
-      return false;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!formData.email.trim() || !emailRegex.test(formData.email.trim())) {
-      setError('Enter a valid email address.');
-      return false;
-    }
-    if (!/^\d{7,15}$/.test(formData.phone)) {
-      setError('Enter a phone number using 7 to 15 digits.');
-      return false;
-    }
-    if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters long.');
-      return false;
-    }
-    if (
-      !/[a-z]/.test(formData.password) ||
-      !/[A-Z]/.test(formData.password) ||
-      !/[0-9]/.test(formData.password)
-    ) {
-      setError('Password must include uppercase, lowercase, and a number.');
-      return false;
-    }
-    if (formData.password !== formData.confirmPassword) {
-      setError('Your passwords do not match.');
-      return false;
-    }
-    if (!acceptedTerms) {
-      setError('Please agree to the Terms of Use and handling of personal information.');
-      return false;
-    }
+  const checks = passwordRules.map((r) => ({ ...r, met: r.test(form.password) }));
+  const passwordOk = checks.every((c) => c.met);
+  const mismatch = form.confirmPassword.length > 0 && form.confirmPassword !== form.password;
 
-    return true;
-  }
-
-  async function handleRegister() {
-    if (!validate()) return;
-
+  async function handleSubmit() {
+    if (submitting) return;
     setError('');
-    setIsSubmitting(true);
+    if (!form.firstName.trim() || !form.lastName.trim() || !form.email.trim()) return setError('Fill in your name and email to continue.');
+    if (!/^\d{7,15}$/.test(form.phone)) return setError('Enter a phone number using 7 to 15 digits.');
+    if (!passwordOk) return setError('Your password doesn’t meet all the requirements yet.');
+    if (form.password !== form.confirmPassword) return setError('The two passwords don’t match.');
+    if (!accepted) return setError('Agree to the Terms of Use and Privacy Policy to create your account.');
 
-    try {
-      const result = await register({
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        email: formData.email,
-        phoneNumber: formData.phone,
-        password: formData.password,
-        confirmPassword: formData.confirmPassword,
-      });
-
-      if (result.success) {
-        Alert.alert(
-          'Registration Successful',
-          'Your account has been created. Please log in to continue.',
-          [
-            {
-              text: 'OK',
-              onPress: () => router.replace('/(auth)/login'),
-            },
-          ]
-        );
-      } else {
-        setError(result.message || 'Registration failed.');
-      }
-    } catch (err: any) {
-      setError(err.message || 'An unexpected error occurred.');
-    } finally {
-      setIsSubmitting(false);
+    setSubmitting(true);
+    const result = await register(form);
+    setSubmitting(false);
+    if (!result.success) {
+      setError(result.message || 'Your account wasn’t created. Try again.');
+      return;
     }
+    router.replace('/home');
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Centered Aido Care Logo */}
-          <Logo style={styles.logo} />
-
-          {/* Segmented Account Switcher Tab: New Patient | Existing Patient */}
-          <AccountSwitcher activeTab="register" />
-
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Create Your Account</Text>
-            <Text style={styles.subtitle}>
-              Start your smarter healthcare journey with Aido Care
-            </Text>
-          </View>
-
-          {/* Error Banner */}
-          {Boolean(error) && (
-            <View style={styles.errorBanner}>
-              <Feather name="alert-circle" size={16} color={Colors.error} />
-              <Text style={styles.errorBannerText}>{error}</Text>
+    <Screen
+      back="Log in"
+      title="Create your account"
+      subtitle="It takes a minute. You can add health details later."
+      edges={['top', 'bottom']}
+      footer={<Button title={submitting ? 'Creating your account' : 'Create account'} onPress={handleSubmit} loading={submitting} fullWidth />}
+    >
+      <View style={styles.row}>
+        <Input label="First name" value={form.firstName} onChangeText={set('firstName')} placeholder="Sarah" autoComplete="given-name" containerStyle={styles.half} />
+        <Input label="Last name" value={form.lastName} onChangeText={set('lastName')} placeholder="Wijaya" autoComplete="family-name" containerStyle={styles.half} />
+      </View>
+      <Input
+        label="Email"
+        value={form.email}
+        onChangeText={set('email')}
+        placeholder="name@example.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        icon={(c) => <EnvelopeSimple size={18} color={c} />}
+      />
+      <Input
+        label="Phone number"
+        value={form.phone}
+        onChangeText={set('phone')}
+        placeholder="081234567890"
+        keyboardType="number-pad"
+        autoComplete="tel"
+        helperText="Digits only. Your clinic uses this to contact you about visits."
+        icon={(c) => <Phone size={18} color={c} />}
+      />
+      <View style={styles.passwordBlock}>
+        <PasswordInput label="Password" value={form.password} onChangeText={set('password')} placeholder="Create a password" autoComplete="new-password" />
+        <View style={styles.rules} accessibilityLabel="Password requirements">
+          {checks.map((c) => (
+            <View key={c.label} style={styles.rule} accessible accessibilityLabel={`${c.label}, ${c.met ? 'done' : 'missing'}`}>
+              {c.met ? <Check size={14} weight="bold" color={colors.primary700} /> : <Circle size={14} color={colors.textMuted} />}
+              <AppText variant="caption" style={c.met ? { color: colors.primary700 } : undefined}>{c.label}</AppText>
             </View>
-          )}
-
-          {/* Form Fields */}
-          <View style={styles.form}>
-            {/* First Name & Last Name Row */}
-            <View style={styles.row}>
-              <View style={styles.col}>
-                <Input
-                  label="First Name"
-                  placeholder="e.g. John"
-                  value={formData.firstName}
-                  onChangeText={(val) => updateField('firstName', val)}
-                  autoCapitalize="words"
-                  icon={<Feather name="user" size={16} color={Colors.textMuted} />}
-                />
-              </View>
-              <View style={styles.col}>
-                <Input
-                  label="Last Name"
-                  placeholder="e.g. Doe"
-                  value={formData.lastName}
-                  onChangeText={(val) => updateField('lastName', val)}
-                  autoCapitalize="words"
-                  icon={<Feather name="user" size={16} color={Colors.textMuted} />}
-                />
-              </View>
-            </View>
-
-            {/* Email */}
-            <Input
-              label="Email"
-              placeholder="example@gmail.com"
-              value={formData.email}
-              onChangeText={(val) => updateField('email', val)}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              icon={<Feather name="mail" size={16} color={Colors.textMuted} />}
-            />
-
-            {/* Phone Number */}
-            <Input
-              label="Phone Number"
-              placeholder="089532632332"
-              value={formData.phone}
-              onChangeText={(val) => updateField('phone', val)}
-              keyboardType="phone-pad"
-              maxLength={15}
-              icon={<Feather name="phone" size={16} color={Colors.textMuted} />}
-            />
-
-            {/* Password */}
-            <PasswordInput
-              label="Password"
-              placeholder="Min. 8 chars (A-Z, 0-9, symbol)"
-              value={formData.password}
-              onChangeText={(val) => updateField('password', val)}
-            />
-
-            {/* Confirm Password */}
-            <PasswordInput
-              label="Confirm password"
-              placeholder="********"
-              value={formData.confirmPassword}
-              onChangeText={(val) => updateField('confirmPassword', val)}
-            />
-
-            {/* Terms and Conditions Checkbox */}
-            <View style={styles.termsWrapper}>
-              <Checkbox
-                checked={acceptedTerms}
-                onChange={setAcceptedTerms}
-                label={
-                  <Text style={styles.termsText}>
-                    I agree to the handling of personal information.{' '}
-                    <Text
-                      style={styles.termsLink}
-                      onPress={() =>
-                        Alert.alert('Terms of Use', 'Aido Care Terms of Service & Privacy Policy.')
-                      }
-                    >
-                      Terms of Use
-                    </Text>
-                  </Text>
-                }
-              />
-            </View>
-
-            {/* Submit Button */}
-            <Button
-              title="Register"
-              loading={isSubmitting}
-              onPress={handleRegister}
-              style={styles.submitButton}
-            />
-
-            {/* Footer Navigation Link */}
-            <View style={styles.footerRow}>
-              <Text style={styles.footerText}>Already have an account? </Text>
-              <TouchableOpacity
-                onPress={() => router.replace('/(auth)/login')}
-              >
-                <Text style={styles.footerLink}>Log in</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          ))}
+        </View>
+      </View>
+      <PasswordInput
+        label="Confirm password"
+        value={form.confirmPassword}
+        onChangeText={set('confirmPassword')}
+        placeholder="Type it again"
+        autoComplete="new-password"
+        error={mismatch ? 'Passwords don’t match yet.' : undefined}
+      />
+      <Checkbox
+        checked={accepted}
+        onChange={setAccepted}
+        label={(
+          <AppText variant="body" style={styles.terms}>
+            I agree to the <AppText variant="bodyStrong" style={styles.terms}>Terms of Use</AppText> and{' '}
+            <AppText variant="bodyStrong" style={styles.terms}>Privacy Policy</AppText>, including how my health data is handled.
+          </AppText>
+        )}
+      />
+      {error ? <Notice message={error} /> : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 36,
-  },
-  logo: {
-    marginVertical: 12,
-  },
-  header: {
-    marginBottom: 16,
-    marginTop: 4,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 4,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.errorLight,
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#fecaca',
-  },
-  errorBannerText: {
-    color: Colors.error,
-    fontSize: 13,
-    fontWeight: '500',
-    flex: 1,
-  },
-  form: {
-    marginTop: 4,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  col: {
-    flex: 1,
-  },
-  termsWrapper: {
-    marginVertical: 8,
-  },
-  termsText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  termsLink: {
-    fontWeight: '600',
-    color: Colors.primary,
-  },
-  submitButton: {
-    marginTop: 12,
-    marginBottom: 14,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  footerText: {
-    fontSize: 13,
-    color: Colors.textMuted,
-  },
-  footerLink: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
+  row: { flexDirection: 'row', gap: 12 },
+  half: { flex: 1 },
+  passwordBlock: { gap: 10 },
+  rules: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6 },
+  rule: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  terms: { fontSize: 14, lineHeight: 20 },
 });

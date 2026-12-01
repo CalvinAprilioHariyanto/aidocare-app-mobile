@@ -1,46 +1,17 @@
 import React from 'react';
-import { StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { Colors } from '../../constants/colors';
+import { Image, ImageStyle, StyleProp } from 'react-native';
 
-interface LogoProps {
-  style?: ViewStyle;
-  size?: 'small' | 'medium' | 'large';
-  showText?: boolean;
-}
+const logo = require('../../assets/images/logo.png');
 
-export function Logo({ style, size = 'medium', showText = true }: LogoProps) {
-  const fontSizes = {
-    small: 18,
-    medium: 22,
-    large: 26,
-  };
-
-  if (!showText) return null;
-
+/** The Aido Care wordmark (same asset as the web app). */
+export function Logo({ height = 32, style }: { height?: number; style?: StyleProp<ImageStyle> }) {
   return (
-    <View style={[styles.container, style]}>
-      <Text style={[styles.brandText, { fontSize: fontSizes[size] }]}>
-        <Text style={styles.aidoText}>Aido</Text>
-        <Text style={styles.careText}> Care</Text>
-      </Text>
-    </View>
+    <Image
+      source={logo}
+      accessibilityRole="image"
+      accessibilityLabel="Aido Care"
+      resizeMode="contain"
+      style={[{ height, width: height * (325 / 90) }, style]}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandText: {
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  aidoText: {
-    color: Colors.textPrimary,
-  },
-  careText: {
-    color: Colors.primary,
-  },
-});
-

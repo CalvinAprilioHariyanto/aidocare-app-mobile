@@ -1,69 +1,44 @@
-import { Feather } from '@expo/vector-icons';
+import { Check } from 'phosphor-react-native';
 import React from 'react';
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  ViewStyle,
-} from 'react-native';
-import { Colors } from '../../constants/colors';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { colors, radius } from '../../theme/tokens';
+import { AppText } from './AppText';
 
 interface CheckboxProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  label?: React.ReactNode;
-  containerStyle?: ViewStyle;
+  label: React.ReactNode;
 }
 
-export function Checkbox({ checked, onChange, label, containerStyle }: CheckboxProps) {
+export function Checkbox({ checked, onChange, label }: CheckboxProps) {
   return (
-    <TouchableOpacity
-      activeOpacity={0.7}
+    <Pressable
       onPress={() => onChange(!checked)}
-      style={[styles.container, containerStyle]}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      hitSlop={6}
+      style={styles.row}
     >
-      <View style={[styles.box, checked && styles.boxChecked]}>
-        {checked && <Feather name="check" size={13} color={Colors.textInverse} />}
-      </View>
-      {typeof label === 'string' ? (
-        <Text style={styles.label}>{label}</Text>
-      ) : (
-        <View style={styles.customLabelContainer}>{label}</View>
-      )}
-    </TouchableOpacity>
+      <View style={[styles.box, checked && styles.boxChecked]}>{checked && <Check size={13} weight="bold" color={colors.textInverse} />}</View>
+      <View style={styles.label}>{typeof label === 'string' ? <AppText variant="body" style={styles.text}>{label}</AppText> : label}</View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginVertical: 4,
-  },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   box: {
     width: 20,
     height: 20,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
+    marginTop: 1,
+    borderRadius: radius.sm - 3,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
-    marginTop: 1,
   },
-  boxChecked: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  label: {
-    flex: 1,
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  customLabelContainer: {
-    flex: 1,
-  },
+  boxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
+  label: { flex: 1 },
+  text: { fontSize: 14, lineHeight: 20 },
 });

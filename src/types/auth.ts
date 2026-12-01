@@ -1,36 +1,19 @@
-export type UserRole = 'patient' | 'doctor' | 'admin';
+export type UserRole = 'patient' | 'doctor';
 
 export interface User {
   id: string;
   email: string;
+  role: UserRole;
   firstName?: string;
   lastName?: string;
-  name?: string;
-  role: UserRole;
-  phone?: string;
-  phoneNumber?: string;
-  dateOfBirth?: string;
-  gender?: string;
-  bloodType?: string;
-}
-
-export interface LoginPayload {
-  email: string;
-  password: string;
+  doctorId?: string | null;
 }
 
 export interface RegisterPayload {
   firstName: string;
   lastName: string;
   email: string;
-  phone?: string;
-  phoneNumber?: string;
+  phone: string;
   password: string;
-  confirmPassword?: string;
-}
-
-export interface AuthResponse {
-  token?: string;
-  user?: User;
-  message?: string;
+  confirmPassword: string;
 }

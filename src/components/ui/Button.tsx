@@ -1,125 +1,65 @@
 import React from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TextStyle,
-  TouchableOpacity,
-  ViewStyle,
-} from 'react-native';
-import { Colors } from '../../constants/colors';
+import { ActivityIndicator, Pressable, PressableProps, StyleSheet, View, ViewStyle } from 'react-native';
+import { colors, fonts, radius } from '../../theme/tokens';
+import { AppText } from './AppText';
 
-interface ButtonProps {
-  title?: string;
-  children?: React.ReactNode;
-  onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
-  disabled?: boolean;
+type Variant = 'primary' | 'outline' | 'ghost' | 'danger' | 'inverse';
+type Size = 'sm' | 'md' | 'lg';
+
+interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> {
+  title: string;
+  variant?: Variant;
+  size?: Size;
   loading?: boolean;
+  icon?: React.ReactNode;
   style?: ViewStyle;
-  textStyle?: TextStyle;
+  fullWidth?: boolean;
 }
 
-export function Button({
-  title,
-  children,
-  onPress,
-  variant = 'primary',
-  disabled = false,
-  loading = false,
-  style,
-  textStyle,
-}: ButtonProps) {
-  const isInteractive = !disabled && !loading;
+const palette: Record<Variant, { bg: string; bgPressed: string; text: string; border?: string }> = {
+  primary: { bg: colors.primary, bgPressed: colors.primary800, text: colors.textInverse },
+  outline: { bg: colors.surface, bgPressed: colors.surfaceMuted, text: colors.textPrimary, border: colors.border },
+  ghost: { bg: 'transparent', bgPressed: colors.primary50, text: colors.primary },
+  danger: { bg: colors.surface, bgPressed: colors.red50, text: colors.red700, border: colors.red200 },
+  inverse: { bg: colors.surface, bgPressed: colors.primary50, text: colors.primary800 },
+};
+
+const heights: Record<Size, number> = { sm: 38, md: 46, lg: 52 };
+
+export function Button({ title, variant = 'primary', size = 'lg', loading, disabled, icon, style, fullWidth, ...props }: ButtonProps) {
+  const p = palette[variant];
+  const isDisabled = disabled || loading;
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
-      onPress={isInteractive ? onPress : undefined}
-      disabled={!isInteractive}
-      style={[
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
+      disabled={isDisabled}
+      {...props}
+      style={({ pressed }) => [
         styles.base,
-        styles[variant],
-        disabled && styles.disabled,
+        {
+          height: heights[size],
+          paddingHorizontal: size === 'sm' ? 14 : 20,
+          borderRadius: size === 'sm' ? radius.sm + 2 : radius.md,
+          backgroundColor: pressed ? p.bgPressed : p.bg,
+          borderColor: p.border || 'transparent',
+          borderWidth: p.border ? 1 : 0,
+          opacity: isDisabled && !loading ? 0.5 : 1,
+          alignSelf: fullWidth ? 'stretch' : undefined,
+        },
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={variant === 'primary' ? Colors.textInverse : Colors.primary}
-        />
-      ) : (
-        <>
-          {children || (
-            <Text
-              style={[
-                styles.textBase,
-                styles[`${variant}Text` as keyof typeof styles],
-                disabled && styles.disabledText,
-                textStyle,
-              ]}
-            >
-              {title}
-            </Text>
-          )}
-        </>
-      )}
-    </TouchableOpacity>
+      <View style={styles.row}>
+        {loading ? <ActivityIndicator size="small" color={p.text} /> : icon}
+        <AppText style={{ fontFamily: fonts.semibold, fontSize: size === 'sm' ? 14 : 15, color: p.text }}>{title}</AppText>
+      </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: {
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-  },
-  primary: {
-    backgroundColor: Colors.primary,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    elevation: 3,
-  },
-  secondary: {
-    backgroundColor: Colors.surfaceMuted,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-  },
-  ghost: {
-    backgroundColor: 'transparent',
-  },
-  disabled: {
-    opacity: 0.6,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  textBase: {
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  primaryText: {
-    color: Colors.textInverse,
-  },
-  secondaryText: {
-    color: Colors.textPrimary,
-  },
-  outlineText: {
-    color: Colors.primary,
-  },
-  ghostText: {
-    color: Colors.primary,
-  },
-  disabledText: {
-    color: Colors.textPlaceholder,
-  },
+  base: { alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

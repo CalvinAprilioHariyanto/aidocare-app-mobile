@@ -1,149 +1,69 @@
-import React, { useState } from 'react';
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  TextStyle,
-  View,
-  ViewStyle,
-} from 'react-native';
-import { Colors } from '../../constants/colors';
+import React, { forwardRef, useState } from 'react';
+import { StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { colors, fonts, radius } from '../../theme/tokens';
+import { AppText } from './AppText';
 
 export interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
   helperText?: string;
-  icon?: React.ReactNode;
+  icon?: (color: string) => React.ReactNode;
   rightElement?: React.ReactNode;
   containerStyle?: ViewStyle;
-  inputStyle?: TextStyle;
 }
 
-export const Input = React.forwardRef<any, InputProps>(
-  (
-    {
-      label,
-      error,
-      helperText,
-      icon,
-      rightElement,
-      containerStyle,
-      inputStyle,
-      onFocus,
-      onBlur,
-      ...props
-    },
-    ref
-  ) => {
-    const [isFocused, setIsFocused] = useState(false);
+export const Input = forwardRef<React.ComponentRef<typeof TextInput>, InputProps>(function Input(
+  { label, error, helperText, icon, rightElement, containerStyle, style, onFocus, onBlur, ...props },
+  ref
+) {
+  const [focused, setFocused] = useState(false);
+  const borderColor = error ? colors.red600 : focused ? colors.primary : colors.border;
+  const iconColor = focused ? colors.primary : colors.textPlaceholder;
 
-    return (
-      <View style={[styles.wrapper, containerStyle]}>
-        {label && <Text style={styles.label}>{label}</Text>}
-        <View
-          style={[
-            styles.inputContainer,
-            isFocused && styles.inputContainerFocused,
-            Boolean(error) && styles.inputContainerError,
-          ]}
-        >
-          {icon && <View style={styles.iconContainer}>{icon}</View>}
-          <TextInput
-            ref={ref}
-            style={[
-              styles.input,
-              icon ? styles.inputWithIcon : undefined,
-              rightElement ? styles.inputWithRightElement : undefined,
-              inputStyle,
-            ]}
-            placeholderTextColor={Colors.textPlaceholder}
-            onFocus={(e) => {
-              setIsFocused(true);
-              onFocus?.(e);
-            }}
-            onBlur={(e) => {
-              setIsFocused(false);
-              onBlur?.(e);
-            }}
-            {...props}
-          />
-          {rightElement && (
-            <View style={styles.rightElementContainer}>{rightElement}</View>
-          )}
-        </View>
-        {(Boolean(error) || Boolean(helperText)) && (
-          <Text style={[styles.helper, Boolean(error) && styles.helperError]}>
-            {error || helperText}
-          </Text>
-        )}
+  return (
+    <View style={[styles.container, containerStyle]}>
+      {label && <AppText variant="label">{label}</AppText>}
+      <View style={[styles.field, { borderColor }, focused && styles.focused]}>
+        {icon && <View style={styles.icon}>{icon(iconColor)}</View>}
+        <TextInput
+          ref={ref}
+          placeholderTextColor={colors.textPlaceholder}
+          accessibilityLabel={label}
+          {...props}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          style={[styles.input, style]}
+        />
+        {rightElement}
       </View>
-    );
-  }
-);
-
-Input.displayName = 'Input';
+      {(error || helperText) && (
+        <AppText variant="caption" style={error ? styles.error : undefined}>
+          {error || helperText}
+        </AppText>
+      )}
+    </View>
+  );
+});
 
 const styles = StyleSheet.create({
-  wrapper: {
-    marginBottom: 14,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    marginBottom: 6,
-    marginLeft: 2,
-  },
-  inputContainer: {
+  container: { gap: 6 },
+  field: {
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
-    borderWidth: 1.2,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    height: 48,
-    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
   },
-  inputContainerFocused: {
-    borderColor: Colors.borderFocus,
-    backgroundColor: Colors.surfaceMint,
-  },
-  inputContainerError: {
-    borderColor: Colors.error,
-    backgroundColor: Colors.errorLight,
-  },
-  iconContainer: {
-    marginRight: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  input: {
-    flex: 1,
-    height: '100%',
-    color: Colors.textPrimary,
-    fontSize: 14,
-    paddingVertical: 0,
-  },
-  inputWithIcon: {
-    paddingLeft: 2,
-  },
-  inputWithRightElement: {
-    paddingRight: 8,
-  },
-  rightElementContainer: {
-    marginLeft: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  helper: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    marginTop: 4,
-    marginLeft: 4,
-  },
-  helperError: {
-    color: Colors.error,
-    fontWeight: '500',
-  },
+  focused: { shadowColor: colors.primary, shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
+  icon: { marginRight: 10 },
+  input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.textPrimary, paddingVertical: 12 },
+  error: { color: colors.red700, fontFamily: fonts.medium },
 });

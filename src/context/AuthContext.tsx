@@ -1,22 +1,17 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import {
-  clearSession,
-  getProfileApi,
-  getStoredToken,
-  getStoredUser,
-  loginApi,
-  registerApi,
-  saveSession,
-} from '../services/authService';
-import { LoginPayload, RegisterPayload, User } from '../types/auth';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { ApiError } from '../lib/api';
+import { clearSession, getCurrentUser, getStoredSession, loginApi, registerApi, saveSession } from '../services/authService';
+import { RegisterPayload, User } from '../types/auth';
+
+type Result = { success: boolean; message?: string; user?: User };
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (email: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string }>;
-  register: (payload: RegisterPayload) => Promise<{ success: boolean; message?: string }>;
+  isRestoring: boolean;
+  login: (email: string, password: string) => Promise<Result>;
+  register: (payload: RegisterPayload) => Promise<Result>;
   logout: () => Promise<void>;
 }
 
@@ -25,101 +20,92 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRestoring, setIsRestoring] = useState(true);
 
+  // Restore the saved session, then confirm it with the server.
   useEffect(() => {
-    async function initAuth() {
-      try {
-        const storedToken = await getStoredToken();
-        const storedUser = await getStoredUser();
-
-        if (storedToken && storedUser) {
-          setToken(storedToken);
-          setUser(storedUser);
-
-          // Verify with server in background if possible
-          getProfileApi(storedToken)
-            .then((freshUser) => {
-              setUser(freshUser);
-              saveSession(storedToken, freshUser);
-            })
-            .catch(() => {
-              // Keep using cached session offline
-            });
-        }
-      } catch (error) {
-        console.warn('Error hydrating auth state:', error);
-      } finally {
-        setIsLoading(false);
+    let active = true;
+    (async () => {
+      const stored = await getStoredSession();
+      if (!stored.token) {
+        if (active) setIsRestoring(false);
+        return;
       }
-    }
-
-    initAuth();
+      if (active) {
+        setToken(stored.token);
+        setUser(stored.user);
+      }
+      try {
+        const fresh = await getCurrentUser(stored.token);
+        if (!active) return;
+        setUser(fresh);
+        await saveSession(stored.token, fresh);
+      } catch (error) {
+        // An expired or invalid token signs the user out; a network error keeps the cached session.
+        if (active && error instanceof ApiError && error.status === 401) {
+          await clearSession();
+          setToken(null);
+          setUser(null);
+        }
+      } finally {
+        if (active) setIsRestoring(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  async function login(email: string, password: string, rememberMe = true) {
-    setIsLoading(true);
+  const login = useCallback(async (email: string, password: string): Promise<Result> => {
     try {
-      const result = await loginApi({ email, password });
-      setToken(result.token);
-      setUser(result.user);
-
-      if (rememberMe) {
-        await saveSession(result.token, result.user);
+      const session = await loginApi(email, password);
+      let fullUser = session.user;
+      try {
+        fullUser = await getCurrentUser(session.token);
+      } catch {
+        // Fall back to the login payload if /me is unavailable.
       }
-
-      return { success: true };
+      await saveSession(session.token, fullUser);
+      setToken(session.token);
+      setUser(fullUser);
+      return { success: true, user: fullUser };
     } catch (error: any) {
-      return { success: false, message: error.message || 'Login failed' };
-    } finally {
-      setIsLoading(false);
+      return { success: false, message: error?.message || 'Log in didn’t work. Try again.' };
     }
-  }
+  }, []);
 
-  async function register(payload: RegisterPayload) {
-    setIsLoading(true);
-    try {
-      const result = await registerApi(payload);
-      return { success: true, message: result.message };
-    } catch (error: any) {
-      return { success: false, message: error.message || 'Registration failed' };
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  async function logout() {
-    setIsLoading(true);
-    try {
-      await clearSession();
-      setToken(null);
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        isAuthenticated: Boolean(user && token),
-        isLoading,
-        login,
-        register,
-        logout,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const register = useCallback(
+    async (payload: RegisterPayload): Promise<Result> => {
+      try {
+        await registerApi(payload);
+      } catch (error: any) {
+        return { success: false, message: error?.message || 'Your account wasn’t created. Try again.' };
+      }
+      const signedIn = await login(payload.email, payload.password);
+      if (!signedIn.success) {
+        return { success: false, message: 'Account created. Log in with your new email and password.' };
+      }
+      return signedIn;
+    },
+    [login]
   );
+
+  const logout = useCallback(async () => {
+    await clearSession();
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, token, isAuthenticated: Boolean(user && token), isRestoring, login, register, logout }),
+    [user, token, isRestoring, login, register, logout]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 }
