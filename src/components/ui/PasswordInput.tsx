@@ -1,37 +1,35 @@
-import { Feather } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
-import { Colors } from '../../constants/colors';
+import { Eye, EyeSlash, LockSimple } from 'phosphor-react-native';
+import React, { forwardRef, useState } from 'react';
+import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { colors } from '../../theme/tokens';
 import { Input, InputProps } from './Input';
 
-export function PasswordInput(props: Omit<InputProps, 'rightElement' | 'icon'>) {
-  const [showPassword, setShowPassword] = useState(false);
+export const PasswordInput = forwardRef<React.ComponentRef<typeof TextInput>, InputProps>(function PasswordInput(props, ref) {
+  const [visible, setVisible] = useState(false);
 
   return (
     <Input
-      {...props}
-      secureTextEntry={!showPassword}
-      icon={<Feather name="lock" size={17} color={Colors.textMuted} />}
-      rightElement={
-        <TouchableOpacity
-          onPress={() => setShowPassword((prev) => !prev)}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={styles.eyeButton}
-          accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+      ref={ref}
+      secureTextEntry={!visible}
+      autoCapitalize="none"
+      autoCorrect={false}
+      icon={(color) => <LockSimple size={18} color={color} />}
+      rightElement={(
+        <Pressable
+          onPress={() => setVisible((v) => !v)}
+          accessibilityRole="button"
+          accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+          hitSlop={8}
+          style={styles.toggle}
         >
-          <Feather
-            name={showPassword ? 'eye-off' : 'eye'}
-            size={18}
-            color={Colors.textMuted}
-          />
-        </TouchableOpacity>
-      }
+          {visible ? <EyeSlash size={20} color={colors.textMuted} /> : <Eye size={20} color={colors.textMuted} />}
+        </Pressable>
+      )}
+      {...props}
     />
   );
-}
+});
 
 const styles = StyleSheet.create({
-  eyeButton: {
-    padding: 4,
-  },
+  toggle: { padding: 6, marginRight: -6 },
 });

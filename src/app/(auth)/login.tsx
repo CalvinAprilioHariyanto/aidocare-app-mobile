@@ -1,259 +1,170 @@
-import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import React, { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AccountSwitcher } from '../../components/auth/AccountSwitcher';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Link, router } from 'expo-router';
+import { EnvelopeSimple, Stethoscope, User } from 'phosphor-react-native';
+import React, { useRef, useState } from 'react';
+import { ImageBackground, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { QueueTicket } from '../../components/QueueTicket';
+import { AppText } from '../../components/ui/AppText';
 import { Button } from '../../components/ui/Button';
-import { Checkbox } from '../../components/ui/Checkbox';
+import { Notice } from '../../components/ui/Feedback';
 import { Input } from '../../components/ui/Input';
 import { Logo } from '../../components/ui/Logo';
 import { PasswordInput } from '../../components/ui/PasswordInput';
-import { Colors } from '../../constants/colors';
 import { useAuth } from '../../context/AuthContext';
+import { colors, fonts, radius } from '../../theme/tokens';
+
+const photo = require('../../assets/images/login-doctor.jpg');
+
+// Seeded demo accounts, the same ones offered on the web login page.
+const demoAccounts = [
+  { role: 'Patient', Icon: User, email: 'sarah.wijaya@test.com', password: 'SarahTest123!' },
+  { role: 'Doctor', Icon: Stethoscope, email: 'doctor.one@example.test', password: 'DoctorTest123!' },
+];
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const insets = useSafeAreaInsets();
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // Lift the form above the keyboard: the photo is 340 tall, so scroll past most of it.
+  const showForm = () => setTimeout(() => scrollRef.current?.scrollTo({ y: 260, animated: true }), 150);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleLogin() {
-    if (!email.trim()) {
-      setError('Please enter your email.');
+    if (submitting) return;
+    if (!email.trim() || !password) {
+      setError('Enter your email and password to log in.');
       return;
     }
-    if (!password) {
-      setError('Please enter your password.');
+    setError('');
+    setSubmitting(true);
+    const result = await login(email, password);
+    setSubmitting(false);
+    if (!result.success) {
+      setError(result.message || 'Log in didn’t work. Try again.');
       return;
     }
-
-    setError('');
-    setIsSubmitting(true);
-
-    try {
-      const result = await login(email, password, rememberMe);
-      if (result.success) {
-        router.replace('/(app)/home');
-      } else {
-        setError(result.message || 'Invalid email or password.');
-      }
-    } catch (err: any) {
-      setError(err.message || 'An error occurred during login.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  function fillDemoPatient() {
-    setEmail('patient@aidocare.com');
-    setPassword('patient123');
-    setError('');
+    router.replace(result.user?.role === 'doctor' ? '/today' : '/home');
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Centered Aido Care Logo */}
-          <Logo style={styles.logo} />
+    <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" bounces={false}>
+        <ImageBackground source={photo} style={styles.hero} imageStyle={styles.heroImage} accessibilityLabel="A smiling doctor in a white coat outside a clinic">
+          <LinearGradient colors={['rgba(19,78,74,0)', 'rgba(19,78,74,0.55)', colors.primary900]} locations={[0.25, 0.6, 1]} style={StyleSheet.absoluteFill} />
+          <View style={[styles.heroContent, { paddingTop: insets.top + 16 }]}>
+            <QueueTicket number="A-07" doctor="dr. Rina Hartono" detail="General practice, Room 2" serving="A-05" wait="About 12 min" style={styles.ticket} />
+            <AppText style={styles.heroTitle}>Know your place in line before you leave home.</AppText>
+          </View>
+        </ImageBackground>
 
-          {/* Segmented Account Switcher Tab: New Patient | Existing Patient */}
-          <AccountSwitcher activeTab="login" />
-
-          {/* Form Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Welcome back</Text>
-            <Text style={styles.subtitle}>Continue your care journey.</Text>
+        <View style={styles.form}>
+          <Logo height={28} />
+          <View style={styles.headingBlock}>
+            <AppText variant="display" accessibilityRole="header">Log in</AppText>
+            <AppText variant="body" style={styles.muted}>See your visits, queue number, and records.</AppText>
           </View>
 
-          {/* Error Banner */}
-          {Boolean(error) && (
-            <View style={styles.errorBanner}>
-              <Feather name="alert-circle" size={16} color={Colors.error} />
-              <Text style={styles.errorBannerText}>{error}</Text>
-            </View>
-          )}
+          <Input
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="name@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            onFocus={showForm}
+            icon={(color) => <EnvelopeSimple size={18} color={color} />}
+          />
+          <PasswordInput
+            ref={passwordRef}
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Your password"
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={handleLogin}
+            onFocus={showForm}
+          />
 
-          {/* Input Fields */}
-          <View style={styles.form}>
-            <Input
-              label="Email"
-              placeholder="name@example.com"
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                if (error) setError('');
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              icon={<Feather name="mail" size={17} color={Colors.textMuted} />}
-            />
+          <Pressable
+            onPress={() => setNotice('Password reset isn’t available yet. Contact your clinic to reset it.')}
+            accessibilityRole="button"
+            hitSlop={8}
+            style={styles.forgot}
+          >
+            <AppText variant="label" style={{ color: colors.primary }}>Forgot password?</AppText>
+          </Pressable>
 
-            <PasswordInput
-              label="Password"
-              placeholder="Enter your password"
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                if (error) setError('');
-              }}
-            />
+          {error ? <Notice message={error} /> : notice ? <Notice tone="info" message={notice} /> : null}
 
-            {/* Remember Me */}
-            <View style={styles.optionsRow}>
-              <Checkbox
-                checked={rememberMe}
-                onChange={setRememberMe}
-                label="Remember me"
-              />
-            </View>
+          <Button title={submitting ? 'Logging in' : 'Log in'} onPress={handleLogin} loading={submitting} fullWidth />
 
-            {/* Submit Button */}
-            <Button
-              title="Log in"
-              loading={isSubmitting}
-              onPress={handleLogin}
-              style={styles.submitButton}
-            />
+          <View style={styles.switchRow}>
+            <AppText variant="body" style={styles.muted}>New to Aido Care? </AppText>
+            <Link href="/register" asChild>
+              <Pressable accessibilityRole="link" hitSlop={8}>
+                <AppText variant="bodyStrong" style={{ color: colors.primary }}>Create an account</AppText>
+              </Pressable>
+            </Link>
+          </View>
 
-            {/* Quick Demo Autofill Helper */}
-            <TouchableOpacity
-              onPress={fillDemoPatient}
-              style={styles.demoPill}
-              activeOpacity={0.7}
-            >
-              <Feather name="zap" size={13} color={Colors.primary} />
-              <Text style={styles.demoPillText}>Autofill Demo Patient Account</Text>
-            </TouchableOpacity>
-
-            {/* Footer Navigation Link */}
-            <View style={styles.footerRow}>
-              <Text style={styles.footerText}>Didn&apos;t have an account yet? </Text>
-              <TouchableOpacity
-                onPress={() => router.replace('/(auth)/register')}
-              >
-                <Text style={styles.footerLink}>Register</Text>
-              </TouchableOpacity>
+          <View style={styles.demo}>
+            <AppText variant="caption">Trying the demo? Fill in a test account:</AppText>
+            <View style={styles.demoRow}>
+              {demoAccounts.map(({ role, Icon, email: demoEmail, password: demoPassword }) => (
+                <Pressable
+                  key={role}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Fill in the demo ${role.toLowerCase()} account`}
+                  onPress={() => {
+                    setEmail(demoEmail);
+                    setPassword(demoPassword);
+                    setError('');
+                  }}
+                  style={({ pressed }) => [styles.demoButton, pressed && { backgroundColor: colors.surfaceMint }]}
+                >
+                  <View style={styles.demoIcon}>
+                    <Icon size={16} weight="bold" color={colors.primary} />
+                  </View>
+                  <View style={styles.flex}>
+                    <AppText variant="captionStrong">{role}</AppText>
+                    <AppText variant="caption" numberOfLines={1}>{demoEmail}</AppText>
+                  </View>
+                </Pressable>
+              ))}
             </View>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 32,
-  },
-  logo: {
-    marginVertical: 12,
-  },
-  header: {
-    marginBottom: 16,
-    marginTop: 4,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 4,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.errorLight,
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#fecaca',
-  },
-  errorBannerText: {
-    color: Colors.error,
-    fontSize: 13,
-    fontWeight: '500',
-    flex: 1,
-  },
-  form: {
-    marginTop: 4,
-  },
-  optionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 18,
-    marginTop: 2,
-  },
-  submitButton: {
-    marginTop: 4,
-    marginBottom: 14,
-  },
-  demoPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.surfaceMint,
-    borderWidth: 1,
-    borderColor: Colors.surfaceMintBorder,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    alignSelf: 'center',
-    marginBottom: 16,
-  },
-  demoPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.primary,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  footerText: {
-    fontSize: 13,
-    color: Colors.textMuted,
-  },
-  footerLink: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
+  flex: { flex: 1, backgroundColor: colors.surface },
+  hero: { height: 340, justifyContent: 'flex-end' },
+  heroImage: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  heroContent: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 24, paddingBottom: 26, gap: 18 },
+  ticket: { alignSelf: 'flex-end' },
+  heroTitle: { fontFamily: fonts.semibold, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: colors.textInverse, maxWidth: 300 },
+  form: { paddingHorizontal: 24, paddingTop: 28, gap: 16 },
+  headingBlock: { gap: 4, marginTop: 4 },
+  muted: { color: colors.textMuted },
+  forgot: { alignSelf: 'flex-end', marginTop: -4 },
+  switchRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
+  demo: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 18, marginTop: 4, gap: 10 },
+  demoRow: { flexDirection: 'row', gap: 10 },
+  demoButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 10 },
+  demoIcon: { width: 30, height: 30, borderRadius: radius.sm, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
 });
