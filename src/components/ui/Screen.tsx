@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { CaretLeft } from 'phosphor-react-native';
 import React from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../theme/tokens';
 import { AppText } from './AppText';
@@ -26,7 +26,7 @@ interface ScreenProps {
 export function Screen({ title, subtitle, back, headerRight, children, refreshing, onRefresh, footer, contentStyle, edges = ['top'] }: ScreenProps) {
   return (
     <SafeAreaView style={styles.safe} edges={edges}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
           style={styles.flex}
           contentContainerStyle={[styles.content, contentStyle]}

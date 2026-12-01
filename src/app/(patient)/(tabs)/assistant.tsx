@@ -106,7 +106,7 @@ export default function AskAido() {
           <Button title="Start chatting" onPress={() => setStarted(true)} disabled={!consent} fullWidth />
         </ScrollView>
       ) : (
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
           <ScrollView
             ref={scrollRef}
             style={styles.flex}
